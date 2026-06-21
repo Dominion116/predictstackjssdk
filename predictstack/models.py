@@ -136,3 +136,22 @@ class ContractCall(_CamelModel):
 class BetIntentResponse(_CamelModel):
     bet_id: str = Field("", alias="betId")
     contract_call: ContractCall = Field(default_factory=ContractCall, alias="contractCall")
+
+
+# ---------------------------------------------------------------------------
+# Bet confirm request / response
+# ---------------------------------------------------------------------------
+
+class BetConfirmPayload(_CamelModel):
+    """Request body for POST /api/bets/confirm."""
+
+    bet_id: str = Field(..., alias="betId")
+    tx_id: str = Field(..., alias="txId")
+
+    def to_api_dict(self) -> dict:
+        return {"betId": self.bet_id, "txId": self.tx_id}
+
+
+class BetConfirmResponse(_CamelModel):
+    success: bool = False
+    position: Optional[Position] = None
