@@ -49,3 +49,12 @@ class Market(_CamelModel):
     @property
     def total_pool_micro(self) -> int:
         return self.yes_pool_micro + self.no_pool_micro
+
+
+class Odds(_CamelModel):
+    yes: float = 0.0
+    no: float = 0.0
+
+
+class Quotes(_CamelModel):
+    slippage_preview: float = Field(0.0, alias="slippagePreview")
