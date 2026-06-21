@@ -74,3 +74,22 @@ class Position(_CamelModel):
     claimable_amount_micro: int = Field(0, alias="claimableAmountMicro")
     claimed: bool = False
     last_bet_at: Optional[str] = Field(None, alias="lastBetAt")
+
+
+# ---------------------------------------------------------------------------
+# Bet
+# ---------------------------------------------------------------------------
+
+class Bet(_CamelModel):
+    id: str = ""
+    user_address: str = Field("", alias="userAddress")
+    market_id: str = Field("", alias="marketId")
+    contract_market_id: int = Field(0, alias="contractMarketId")
+    amount_micro: int = Field(0, alias="amountMicro")
+    fee_micro: int = Field(0, alias="feeMicro")
+    outcome: bool = False
+    # 'intent' | 'confirmed'
+    status: str = "intent"
+    created_at: str = Field("", alias="createdAt")
+    updated_at: str = Field("", alias="updatedAt")
+    tx_id: Optional[str] = Field(None, alias="txId")
