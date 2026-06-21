@@ -285,3 +285,154 @@ def test_users_get_markets():
     with PredictStackClient(base_url=BASE) as client:
         ids = client.users.get_markets("SP1ABC")
     assert ids == [1, 2, 3]
+
+
+# ---------------------------------------------------------------------------
+# Platform tests
+# ---------------------------------------------------------------------------
+
+@respx.mock
+def test_platform_get_config():
+    respx.get(f"{BASE}/api/config").mock(
+        return_value=Response(
+            200,
+            json={
+                "network": "mainnet",
+                "contractAddress": "SP1CONTRACT",
+                "contractName": "predictstacksv2",
+                "platformFeeMicro": 10000,
+            },
+        )
+    )
+    with PredictStackClient(base_url=BASE) as client:
+        cfg = client.platform.get_config()
+    assert cfg.network == "mainnet"
+    assert cfg.platform_fee_micro == 10000
+
+
+@respx.mock
+def test_platform_get_stats():
+    respx.get(f"{BASE}/api/platform/stats").mock(
+        return_value=Response(
+            200,
+            json={
+                "totalMarkets": 42,
+                "totalVolumeMicro": 5000000,
+                "totalFeesCollectedMicro": 50000,
+                "totalUsers": 18,
+                "activeMarkets": 7,
+            },
+        )
+    )
+    with PredictStackClient(base_url=BASE) as client:
+        stats = client.platform.get_stats()
+    assert stats.total_markets == 42
+    assert stats.active_markets == 7
+
+
+@respx.mock
+def test_platform_get_leaderboard():
+    respx.get(f"{BASE}/api/leaderboard").mock(
+        return_value=Response(
+            200,
+            json={
+                "leaderboard": [
+                    {"rank": 1, "address": "SP1TOP", "totalProfit": 5.5, "winRate": 75.0, "totalBets": 8},
+                    {"rank": 2, "address": "SP2ND", "totalProfit": 2.1, "winRate": 60.0, "totalBets": 5},
+                ]
+            },
+        )
+    )
+    with PredictStackClient(base_url=BASE) as client:
+        lb = client.platform.get_leaderboard(limit=2)
+    assert len(lb) == 2
+    assert lb[0].rank == 1
+    assert lb[0].win_rate == pytest.approx(75.0)
+
+
+# ---------------------------------------------------------------------------
+# Error handling tests
+# ---------------------------------------------------------------------------
+
+@respx.mock
+def test_raises_predictstack_error_on_404():
+    respx.get(f"{BASE}/api/markets/contract/999").mock(
+        return_value=Response(404, json={"error": "Market not found"})
+    )
+    with PredictStackClient(base_url=BASE) as client:
+        with pytest.raises(PredictStackError) as exc_info:
+            client.markets.get(999)
+    err = exc_info.value
+    assert err.status == 404
+    assert "Market not found" in err.message
+
+
+@respx.mock
+def test_raises_predictstack_error_on_400():
+    respx.post(f"{BASE}/api/bets/intents").mock(
+        return_value=Response(400, json={"error": "amountMicro is required"})
+    )
+    with PredictStackClient(base_url=BASE) as client:
+        with pytest.raises(PredictStackError) as exc_info:
+            client.bets.create_intent({})
+    assert exc_info.value.status == 400
+
+
+# ---------------------------------------------------------------------------
+# Async client tests
+# ---------------------------------------------------------------------------
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_async_markets_list():
+    respx.get(f"{BASE}/api/markets").mock(
+        return_value=Response(200, json={"markets": [MARKET_PAYLOAD]})
+    )
+    async with AsyncPredictStackClient(base_url=BASE) as client:
+        markets = await client.markets.list()
+    assert len(markets) == 1
+    assert markets[0].contract_market_id == 1
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_async_bets_create_intent():
+    respx.post(f"{BASE}/api/bets/intents").mock(
+        return_value=Response(201, json=BET_INTENT_RESPONSE)
+    )
+    async with AsyncPredictStackClient(base_url=BASE) as client:
+        resp = await client.bets.create_intent(
+            BetIntentPayload(
+                userAddress="SP1ABC",
+                contractMarketId=1,
+                amountMicro=100000,
+                outcome=True,
+            )
+        )
+    assert resp.bet_id == "abc-123"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_async_platform_get_leaderboard():
+    respx.get(f"{BASE}/api/leaderboard").mock(
+        return_value=Response(
+            200,
+            json={"leaderboard": [{"rank": 1, "address": "SPTOP", "totalProfit": 3.0, "winRate": 80.0, "totalBets": 5}]},
+        )
+    )
+    async with AsyncPredictStackClient(base_url=BASE) as client:
+        lb = await client.platform.get_leaderboard()
+    assert lb[0].rank == 1
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_async_raises_predictstack_error():
+    respx.get(f"{BASE}/api/markets/ref/nonexistent").mock(
+        return_value=Response(404, json={"error": "Market not found"})
+    )
+    async with AsyncPredictStackClient(base_url=BASE) as client:
+        with pytest.raises(PredictStackError) as exc_info:
+            await client.markets.get_by_ref("nonexistent")
+    assert exc_info.value.status == 404
