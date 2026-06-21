@@ -5,7 +5,9 @@ outcome=True means YES, outcome=False means NO.
 """
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from typing import Optional
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class _CamelModel(BaseModel):
@@ -16,3 +18,34 @@ class _CamelModel(BaseModel):
     """
 
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+
+# ---------------------------------------------------------------------------
+# Market
+# ---------------------------------------------------------------------------
+
+class Market(_CamelModel):
+    id: str = ""
+    market_ref: str = Field("", alias="marketRef")
+    question: str = ""
+    description: str = ""
+    category: str = ""
+    image_url: Optional[str] = Field(None, alias="imageUrl")
+    resolve_time_iso: str = Field("", alias="resolveTimeIso")
+    resolve_block: int = Field(0, alias="resolveBlock")
+    created_at: str = Field("", alias="createdAt")
+    updated_at: str = Field("", alias="updatedAt")
+    created_by: str = Field("", alias="createdBy")
+    contract_market_id: int = Field(0, alias="contractMarketId")
+    contract_tx_id: Optional[str] = Field(None, alias="contractTxId")
+    resolution_tx_id: Optional[str] = Field(None, alias="resolutionTxId")
+    # 'active' | 'resolved' | 'cancelled'
+    status: str = "active"
+    winning_outcome: Optional[bool] = Field(None, alias="winningOutcome")
+    yes_pool_micro: int = Field(0, alias="yesPoolMicro")
+    no_pool_micro: int = Field(0, alias="noPoolMicro")
+    total_bets: int = Field(0, alias="totalBets")
+
+    @property
+    def total_pool_micro(self) -> int:
+        return self.yes_pool_micro + self.no_pool_micro
