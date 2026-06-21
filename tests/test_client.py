@@ -1,4 +1,4 @@
-"""Unit tests — market endpoints (sync).
+"""Unit tests for PredictStackClient and AsyncPredictStackClient.
 
 Uses respx to mock httpx at the transport level — no live network calls.
 Run with: pytest tests/ -v
@@ -9,7 +9,14 @@ import pytest
 import respx
 from httpx import Response
 
-from predictstack import PredictStackClient, PredictStackError
+from predictstack import (
+    AsyncPredictStackClient,
+    BetConfirmPayload,
+    BetIntentPayload,
+    ClaimConfirmPayload,
+    PredictStackClient,
+    PredictStackError,
+)
 
 BASE = "https://predictstack.onrender.com"
 
@@ -155,3 +162,126 @@ def test_markets_get_next_id():
     with PredictStackClient(base_url=BASE) as client:
         next_id = client.markets.get_next_id()
     assert next_id == 5
+
+
+# ---------------------------------------------------------------------------
+# Bet tests
+# ---------------------------------------------------------------------------
+
+@respx.mock
+def test_bets_create_intent_with_model():
+    respx.post(f"{BASE}/api/bets/intents").mock(
+        return_value=Response(201, json=BET_INTENT_RESPONSE)
+    )
+    payload = BetIntentPayload(
+        userAddress="SP1ABC",
+        contractMarketId=1,
+        amountMicro=100000,
+        outcome=True,
+    )
+    with PredictStackClient(base_url=BASE) as client:
+        resp = client.bets.create_intent(payload)
+    assert resp.bet_id == "abc-123"
+    assert resp.contract_call.function_name == "place-bet-with-slippage"
+    assert resp.contract_call.args.max_accepted_price_bps == 6500
+
+
+@respx.mock
+def test_bets_create_intent_with_dict():
+    respx.post(f"{BASE}/api/bets/intents").mock(
+        return_value=Response(201, json=BET_INTENT_RESPONSE)
+    )
+    with PredictStackClient(base_url=BASE) as client:
+        resp = client.bets.create_intent(
+            {"userAddress": "SP1ABC", "contractMarketId": 1, "amountMicro": 100000, "outcome": True}
+        )
+    assert resp.bet_id == "abc-123"
+
+
+@respx.mock
+def test_bets_confirm():
+    respx.post(f"{BASE}/api/bets/confirm").mock(
+        return_value=Response(200, json={"success": True, "position": POSITION_PAYLOAD})
+    )
+    payload = BetConfirmPayload(betId="abc-123", txId="0xabc")
+    with PredictStackClient(base_url=BASE) as client:
+        resp = client.bets.confirm(payload)
+    assert resp.success is True
+    assert resp.position is not None
+    assert resp.position.yes_amount_micro == 200000
+
+
+# ---------------------------------------------------------------------------
+# Claim tests
+# ---------------------------------------------------------------------------
+
+@respx.mock
+def test_claims_confirm():
+    respx.post(f"{BASE}/api/claims/confirm").mock(
+        return_value=Response(200, json={"success": True, "amountMicro": 350000})
+    )
+    payload = ClaimConfirmPayload(
+        userAddress="SP1ABC",
+        contractMarketId=1,
+        type="winnings",
+        txId="0xclaim",
+    )
+    with PredictStackClient(base_url=BASE) as client:
+        resp = client.claims.confirm(payload)
+    assert resp.success is True
+    assert resp.amount_micro == 350000
+
+
+# ---------------------------------------------------------------------------
+# User tests
+# ---------------------------------------------------------------------------
+
+@respx.mock
+def test_users_get_dashboard():
+    dashboard_payload = {
+        "summary": {
+            "address": "SP1ABC",
+            "joinedAt": "2025-01-01T00:00:00Z",
+            "updatedAt": "2025-01-05T00:00:00Z",
+            "totalInvestedMicro": 200000,
+            "totalClaimedMicro": 0,
+            "totalProfitMicro": -200000,
+            "activePredictions": 1,
+            "resolvedPredictions": 0,
+            "winCount": 0,
+            "lossCount": 0,
+            "pendingClaimCount": 0,
+            "totalBets": 1,
+            "marketIds": [1],
+        },
+        "positions": [{"market": MARKET_PAYLOAD, "position": POSITION_PAYLOAD}],
+    }
+    respx.get(f"{BASE}/api/users/SP1ABC/dashboard").mock(
+        return_value=Response(200, json=dashboard_payload)
+    )
+    with PredictStackClient(base_url=BASE) as client:
+        dash = client.users.get_dashboard("SP1ABC")
+    assert dash.summary.address == "SP1ABC"
+    assert len(dash.positions) == 1
+    assert dash.positions[0].position.yes_amount_micro == 200000
+
+
+@respx.mock
+def test_users_get_position():
+    respx.get(f"{BASE}/api/users/SP1ABC/positions/1").mock(
+        return_value=Response(200, json={"position": POSITION_PAYLOAD})
+    )
+    with PredictStackClient(base_url=BASE) as client:
+        pos = client.users.get_position("SP1ABC", 1)
+    assert pos.total_wagered_micro == 200000
+    assert pos.claimed is False
+
+
+@respx.mock
+def test_users_get_markets():
+    respx.get(f"{BASE}/api/users/SP1ABC/markets").mock(
+        return_value=Response(200, json={"marketIds": [1, 2, 3]})
+    )
+    with PredictStackClient(base_url=BASE) as client:
+        ids = client.users.get_markets("SP1ABC")
+    assert ids == [1, 2, 3]
