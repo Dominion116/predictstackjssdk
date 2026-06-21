@@ -58,3 +58,19 @@ class Odds(_CamelModel):
 
 class Quotes(_CamelModel):
     slippage_preview: float = Field(0.0, alias="slippagePreview")
+
+
+# ---------------------------------------------------------------------------
+# Position
+# ---------------------------------------------------------------------------
+
+class Position(_CamelModel):
+    user_address: str = Field("", alias="userAddress")
+    market_id: str = Field("", alias="marketId")
+    contract_market_id: int = Field(0, alias="contractMarketId")
+    yes_amount_micro: int = Field(0, alias="yesAmountMicro")
+    no_amount_micro: int = Field(0, alias="noAmountMicro")
+    total_wagered_micro: int = Field(0, alias="totalWageredMicro")
+    claimable_amount_micro: int = Field(0, alias="claimableAmountMicro")
+    claimed: bool = False
+    last_bet_at: Optional[str] = Field(None, alias="lastBetAt")
