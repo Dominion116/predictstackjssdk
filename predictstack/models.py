@@ -224,3 +224,45 @@ class PositionWithMarket(_CamelModel):
 class UserDashboard(_CamelModel):
     summary: UserSummary = Field(default_factory=UserSummary)
     positions: list[PositionWithMarket] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------------------
+# Platform
+# ---------------------------------------------------------------------------
+
+class PlatformConfig(_CamelModel):
+    network: str = ""
+    contract_address: str = Field("", alias="contractAddress")
+    contract_name: str = Field("", alias="contractName")
+    platform_fee_micro: int = Field(0, alias="platformFeeMicro")
+
+
+class PlatformStats(_CamelModel):
+    total_markets: int = Field(0, alias="totalMarkets")
+    total_volume_micro: int = Field(0, alias="totalVolumeMicro")
+    total_fees_collected_micro: int = Field(0, alias="totalFeesCollectedMicro")
+    total_users: int = Field(0, alias="totalUsers")
+    active_markets: int = Field(0, alias="activeMarkets")
+
+
+class LeaderboardEntry(_CamelModel):
+    rank: int = 0
+    address: str = ""
+    # In STX (microstacks ÷ 1_000_000)
+    total_profit: float = Field(0.0, alias="totalProfit")
+    win_rate: float = Field(0.0, alias="winRate")
+    total_bets: int = Field(0, alias="totalBets")
+
+
+# ---------------------------------------------------------------------------
+# Markets list filter params (for documentation / IDE completion)
+# ---------------------------------------------------------------------------
+
+class MarketListParams(_CamelModel):
+    limit: int = 50
+    status: Optional[str] = None
+    creator: Optional[str] = None
+    date_from: Optional[str] = Field(None, alias="dateFrom")
+    date_to: Optional[str] = Field(None, alias="dateTo")
+    # 'newest' | 'volume' | 'ending'
+    sort: Optional[str] = None
