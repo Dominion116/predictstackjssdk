@@ -1,9 +1,9 @@
-"""Bets resource — sync variant."""
+"""Bets resource — sync and async variants."""
 from __future__ import annotations
 
 from typing import Any
 
-from .._http import SyncTransport
+from .._http import AsyncTransport, SyncTransport
 from ..models import (
     BetConfirmPayload,
     BetConfirmResponse,
@@ -42,4 +42,25 @@ class BetsResource:
         """
         body = payload.to_api_dict() if isinstance(payload, BetConfirmPayload) else payload
         data = self._http.post("/api/bets/confirm", json=body)
+        return BetConfirmResponse.model_validate(data)
+
+
+class AsyncBetsResource:
+    """Async bet operations. All methods are coroutines."""
+
+    def __init__(self, http: AsyncTransport) -> None:
+        self._http = http
+
+    async def create_intent(
+        self, payload: BetIntentPayload | dict[str, Any]
+    ) -> BetIntentResponse:
+        body = payload.to_api_dict() if isinstance(payload, BetIntentPayload) else payload
+        data = await self._http.post("/api/bets/intents", json=body)
+        return BetIntentResponse.model_validate(data)
+
+    async def confirm(
+        self, payload: BetConfirmPayload | dict[str, Any]
+    ) -> BetConfirmResponse:
+        body = payload.to_api_dict() if isinstance(payload, BetConfirmPayload) else payload
+        data = await self._http.post("/api/bets/confirm", json=body)
         return BetConfirmResponse.model_validate(data)
