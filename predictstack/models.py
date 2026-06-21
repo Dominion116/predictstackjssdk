@@ -194,3 +194,33 @@ class ClaimConfirmPayload(_CamelModel):
 class ClaimConfirmResponse(_CamelModel):
     success: bool = False
     amount_micro: int = Field(0, alias="amountMicro")
+
+
+# ---------------------------------------------------------------------------
+# User
+# ---------------------------------------------------------------------------
+
+class UserSummary(_CamelModel):
+    address: str = ""
+    joined_at: str = Field("", alias="joinedAt")
+    updated_at: str = Field("", alias="updatedAt")
+    total_invested_micro: int = Field(0, alias="totalInvestedMicro")
+    total_claimed_micro: int = Field(0, alias="totalClaimedMicro")
+    total_profit_micro: int = Field(0, alias="totalProfitMicro")
+    active_predictions: int = Field(0, alias="activePredictions")
+    resolved_predictions: int = Field(0, alias="resolvedPredictions")
+    win_count: int = Field(0, alias="winCount")
+    loss_count: int = Field(0, alias="lossCount")
+    pending_claim_count: int = Field(0, alias="pendingClaimCount")
+    total_bets: int = Field(0, alias="totalBets")
+    market_ids: list[int] = Field(default_factory=list, alias="marketIds")
+
+
+class PositionWithMarket(_CamelModel):
+    market: Market = Field(default_factory=Market)
+    position: Position = Field(default_factory=Position)
+
+
+class UserDashboard(_CamelModel):
+    summary: UserSummary = Field(default_factory=UserSummary)
+    positions: list[PositionWithMarket] = Field(default_factory=list)
