@@ -93,3 +93,46 @@ class Bet(_CamelModel):
     created_at: str = Field("", alias="createdAt")
     updated_at: str = Field("", alias="updatedAt")
     tx_id: Optional[str] = Field(None, alias="txId")
+
+
+# ---------------------------------------------------------------------------
+# Bet intent request / response
+# ---------------------------------------------------------------------------
+
+class BetIntentPayload(_CamelModel):
+    """Request body for POST /api/bets/intents."""
+
+    user_address: str = Field(..., alias="userAddress")
+    contract_market_id: int = Field(..., alias="contractMarketId")
+    amount_micro: int = Field(..., alias="amountMicro")
+    outcome: bool
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    def to_api_dict(self) -> dict:
+        return {
+            "userAddress": self.user_address,
+            "contractMarketId": self.contract_market_id,
+            "amountMicro": self.amount_micro,
+            "outcome": self.outcome,
+        }
+
+
+class ContractCallArgs(_CamelModel):
+    market_id: int = Field(0, alias="marketId")
+    outcome: bool = False
+    amount_micro: int = Field(0, alias="amountMicro")
+    max_accepted_price_bps: int = Field(0, alias="maxAcceptedPriceBps")
+
+
+class ContractCall(_CamelModel):
+    contract_address: str = Field("", alias="contractAddress")
+    contract_name: str = Field("", alias="contractName")
+    function_name: str = Field("", alias="functionName")
+    args: ContractCallArgs = Field(default_factory=ContractCallArgs)
+    post_condition_amount_micro: int = Field(0, alias="postConditionAmountMicro")
+
+
+class BetIntentResponse(_CamelModel):
+    bet_id: str = Field("", alias="betId")
+    contract_call: ContractCall = Field(default_factory=ContractCall, alias="contractCall")
