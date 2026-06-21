@@ -155,3 +155,42 @@ class BetConfirmPayload(_CamelModel):
 class BetConfirmResponse(_CamelModel):
     success: bool = False
     position: Optional[Position] = None
+
+
+# ---------------------------------------------------------------------------
+# Claim
+# ---------------------------------------------------------------------------
+
+class Claim(_CamelModel):
+    id: str = ""
+    user_address: str = Field("", alias="userAddress")
+    contract_market_id: int = Field(0, alias="contractMarketId")
+    market_id: str = Field("", alias="marketId")
+    # 'winnings' | 'refund'
+    type: str = "winnings"
+    tx_id: str = Field("", alias="txId")
+    amount_micro: int = Field(0, alias="amountMicro")
+    created_at: str = Field("", alias="createdAt")
+
+
+class ClaimConfirmPayload(_CamelModel):
+    """Request body for POST /api/claims/confirm."""
+
+    user_address: str = Field(..., alias="userAddress")
+    contract_market_id: int = Field(..., alias="contractMarketId")
+    # 'winnings' | 'refund'
+    type: str = "winnings"
+    tx_id: str = Field("", alias="txId")
+
+    def to_api_dict(self) -> dict:
+        return {
+            "userAddress": self.user_address,
+            "contractMarketId": self.contract_market_id,
+            "type": self.type,
+            "txId": self.tx_id,
+        }
+
+
+class ClaimConfirmResponse(_CamelModel):
+    success: bool = False
+    amount_micro: int = Field(0, alias="amountMicro")
