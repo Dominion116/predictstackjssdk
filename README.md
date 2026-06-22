@@ -1,111 +1,76 @@
 # predictstack-sdk
 
-Official Python SDK for the [PredictStack](https://predictstack.onrender.com) prediction market platform.
+Official JavaScript/TypeScript SDK for the [PredictStack](https://predictstack.onrender.com) prediction market platform.
 
 - Talks to the PredictStack HTTP backend — no blockchain layer required
-- Both **synchronous** and **async** (`asyncio`) clients
-- Typed response models via **Pydantic v2**
+- Full **TypeScript** support with typed response models
 - Automatic **retry with exponential backoff** on 5xx and network errors
-- Requires Python 3.9+
+- Uses native `fetch` — no extra HTTP dependencies
+- Requires Node.js 18+
 
 ---
 
 ## Installation
 
 ```bash
-pip install predictstack-sdk
-```
-
-Or from source:
-
-```bash
-git clone https://github.com/your-org/predictstack-sdk
-cd predictstack-sdk
-pip install -e ".[dev]"
+npm install predictstack-sdk
 ```
 
 ---
 
 ## Quick Start
 
-### Sync
+```ts
+import { PredictStackClient } from "predictstack-sdk";
 
-```python
-from predictstack import PredictStackClient
+const client = new PredictStackClient();
 
-client = PredictStackClient()
+// List active markets
+const markets = await client.markets.list({ status: "active", sort: "volume", limit: 10 });
+for (const m of markets) {
+  console.log(m.question, m.yesPoolMicro, m.noPoolMicro);
+}
 
-# List active markets
-markets = client.markets.list(status="active", sort="volume", limit=10)
-for m in markets:
-    print(f"{m.question}  YES={m.yes_pool_micro}  NO={m.no_pool_micro}")
-
-# Get platform stats
-stats = client.platform.get_stats()
-print(f"Total volume: {stats.total_volume_micro / 1_000_000:.2f} STX")
-```
-
-### Async
-
-```python
-import asyncio
-from predictstack import AsyncPredictStackClient
-
-async def main():
-    async with AsyncPredictStackClient() as client:
-        markets = await client.markets.list(status="active")
-        for m in markets:
-            print(m.question)
-
-asyncio.run(main())
+// Get platform stats
+const stats = await client.platform.getStats();
+console.log(`Total volume: ${stats.totalVolumeMicro / 1_000_000} STX`);
 ```
 
 ---
 
 ## Constructor
 
-```python
-PredictStackClient(
-    base_url="https://predictstack.onrender.com",  # backend root URL
-    timeout=30,        # per-request timeout in seconds
-    max_retries=3,     # retries on 5xx / network errors
-    debug=False,       # if True, logs requests/responses at DEBUG level
-)
-```
-
-`AsyncPredictStackClient` accepts the same parameters.
-
-Both clients support the **context-manager protocol** to automatically close
-the underlying connection pool:
-
-```python
-with PredictStackClient() as client:
-    ...
-
-async with AsyncPredictStackClient() as client:
-    ...
+```ts
+const client = new PredictStackClient({
+  baseUrl: "https://predictstack.onrender.com", // default
+  timeout: 30,        // per-request timeout in seconds (default 30)
+  maxRetries: 3,      // retries on 5xx / network errors (default 3)
+  debug: false,       // log requests/responses to console.debug (default false)
+});
 ```
 
 ---
 
 ## Error Handling
 
-All API errors raise `predictstack.PredictStackError`:
+All API errors throw `PredictStackError`:
 
-```python
-from predictstack import PredictStackClient, PredictStackError
+```ts
+import { PredictStackClient, PredictStackError } from "predictstack-sdk";
 
-client = PredictStackClient()
-try:
-    market = client.markets.get(9999)
-except PredictStackError as e:
-    print(e.status)   # HTTP status code, e.g. 404
-    print(e.message)  # human-readable message, e.g. "Market not found"
-    print(e.body)     # raw response dict
+const client = new PredictStackClient();
+try {
+  const market = await client.markets.get(9999);
+} catch (err) {
+  if (err instanceof PredictStackError) {
+    console.log(err.status);   // HTTP status code, e.g. 404
+    console.log(err.message);  // human-readable message
+    console.log(err.body);     // raw response object
+  }
+}
 ```
 
-Network errors (connection refused, timeouts) are wrapped in
-`PredictStackError` with `status=0` after all retries are exhausted.
+Network errors (connection refused, timeouts) are wrapped in `PredictStackError` with `status: 0` after all retries are exhausted.
 
 ---
 
@@ -113,244 +78,182 @@ Network errors (connection refused, timeouts) are wrapped in
 
 ### `client.markets`
 
-#### `list(**filters) → list[Market]`
+#### `list(params?) → Promise<Market[]>`
 
-```python
-markets = client.markets.list(
-    limit=50,           # max results (default 50)
-    status="active",    # "active" | "resolved" | "cancelled"
-    creator="SP1...",   # filter by Stacks creator address
-    date_from="2025-01-01T00:00:00Z",  # ISO8601 lower bound on resolveTimeIso
-    date_to="2025-12-31T00:00:00Z",    # ISO8601 upper bound on resolveTimeIso
-    sort="volume",      # "newest" | "volume" | "ending"
-)
+```ts
+const markets = await client.markets.list({
+  limit: 50,           // max results (default 50)
+  status: "active",    // "active" | "resolved" | "cancelled"
+  creator: "SP1...",   // filter by Stacks creator address
+  dateFrom: "2025-01-01T00:00:00Z",
+  dateTo: "2025-12-31T00:00:00Z",
+  sort: "volume",      // "newest" | "volume" | "ending"
+});
 ```
 
-#### `get(market_id: int) → Market`
+#### `get(marketId: number) → Promise<Market>`
 
-Fetch by the on-chain numeric `contractMarketId`.
+Fetch by on-chain numeric `contractMarketId`.
 
-```python
-market = client.markets.get(1)
-print(market.question)
+```ts
+const market = await client.markets.get(1);
 ```
 
-#### `get_by_id(uuid: str) → Market`
+#### `getById(uuid: string) → Promise<Market>`
 
 Fetch by the backend string `marketRef` identifier.
 
-```python
-market = client.markets.get_by_id("will-btc-hit-100k")
+#### `getByRef(slug: string) → Promise<Market>`
+
+Fetch by the human-readable `marketRef` slug via the `/ref/` route.
+
+#### `getOdds(marketId: string | number) → Promise<Odds>`
+
+```ts
+const odds = await client.markets.getOdds(1);
+console.log(odds.yes, odds.no); // e.g. 0.65, 0.35
 ```
 
-#### `get_by_ref(slug: str) → Market`
+#### `getQuotes(marketId: string | number) → Promise<Quotes>`
 
-Fetch by the human-readable `marketRef` slug (same concept as `get_by_id` but
-goes through the `/ref/` route which resolves via the on-chain mapping).
-
-```python
-market = client.markets.get_by_ref("will-btc-hit-100k")
+```ts
+const q = await client.markets.getQuotes(1);
+console.log(q.slippagePreview);
 ```
 
-#### `get_odds(market_id: str | int) → Odds`
-
-```python
-odds = client.markets.get_odds(1)
-print(f"YES: {odds.yes:.2%}  NO: {odds.no:.2%}")
-```
-
-#### `get_quotes(market_id: str | int) → Quotes`
-
-```python
-q = client.markets.get_quotes(1)
-print(q.slippage_preview)
-```
-
-#### `get_next_id() → int`
+#### `getNextId() → Promise<number>`
 
 Returns the next available on-chain `contractMarketId`.
-
-```python
-next_id = client.markets.get_next_id()
-```
 
 ---
 
 ### `client.bets`
 
-Betting is a **two-phase flow**:
-1. **Intent** — create the bet intent and receive the Stacks contract-call parameters.
-2. **Confirm** — after the user signs and broadcasts the transaction in their wallet, confirm with the resulting `txId`.
+Betting is a two-phase flow:
+1. **createIntent** — receive the Stacks contract-call parameters
+2. **confirm** — after the user signs and broadcasts the transaction, confirm with the `txId`
 
-#### `create_intent(payload) → BetIntentResponse`
+#### `createIntent(payload) → Promise<BetIntentResponse>`
 
-`payload` can be a `BetIntentPayload` model or a plain dict.
+```ts
+const intent = await client.bets.createIntent({
+  userAddress: "SP1ABC...",
+  contractMarketId: 1,
+  amountMicro: 1_000_000,  // 1 STX
+  outcome: true,            // true = YES, false = NO
+});
 
-```python
-from predictstack import BetIntentPayload
-
-intent = client.bets.create_intent(
-    BetIntentPayload(
-        userAddress="SP1ABC...",
-        contractMarketId=1,
-        amountMicro=1_000_000,   # 1 STX
-        outcome=True,            # True = YES, False = NO
-    )
-)
-
-print(intent.bet_id)
-# Use intent.contract_call to build the wallet transaction:
-cc = intent.contract_call
-print(cc.function_name)              # "place-bet-with-slippage"
-print(cc.args.max_accepted_price_bps)
+console.log(intent.betId);
+console.log(intent.contractCall.functionName);
+console.log(intent.contractCall.args.maxAcceptedPriceBps);
 ```
 
-#### `confirm(payload) → BetConfirmResponse`
+#### `confirm(payload) → Promise<BetConfirmResponse>`
 
-```python
-from predictstack import BetConfirmPayload
-
-result = client.bets.confirm(
-    BetConfirmPayload(betId=intent.bet_id, txId="0xabc123...")
-)
-print(result.success)         # True
-print(result.position)        # Position object
+```ts
+const result = await client.bets.confirm({
+  betId: intent.betId,
+  txId: "0xabc123...",
+});
+console.log(result.success);   // true
+console.log(result.position);  // Position object
 ```
 
 ---
 
 ### `client.claims`
 
-#### `confirm(payload) → ClaimConfirmResponse`
+#### `confirm(payload) → Promise<ClaimConfirmResponse>`
 
-Call this after the user broadcasts the on-chain winnings/refund transaction.
-
-```python
-from predictstack import ClaimConfirmPayload
-
-result = client.claims.confirm(
-    ClaimConfirmPayload(
-        userAddress="SP1ABC...",
-        contractMarketId=1,
-        type="winnings",   # "winnings" | "refund"
-        txId="0xclaim...",
-    )
-)
-print(result.success)
-print(result.amount_micro / 1_000_000, "STX")
+```ts
+const result = await client.claims.confirm({
+  userAddress: "SP1ABC...",
+  contractMarketId: 1,
+  type: "winnings",  // "winnings" | "refund"
+  txId: "0xclaim...",
+});
+console.log(result.success);
+console.log(result.amountMicro / 1_000_000, "STX");
 ```
 
 ---
 
 ### `client.users`
 
-#### `get_dashboard(address: str) → UserDashboard`
+#### `getDashboard(address: string) → Promise<UserDashboard>`
 
-```python
-dash = client.users.get_dashboard("SP1ABC...")
-s = dash.summary
-print(f"Total bets: {s.total_bets}")
-print(f"Wins: {s.win_count}  Losses: {s.loss_count}")
-print(f"Profit: {s.total_profit_micro / 1_000_000:.4f} STX")
+```ts
+const dash = await client.users.getDashboard("SP1ABC...");
+const s = dash.summary;
+console.log(s.totalBets, s.winCount, s.lossCount);
+console.log(s.totalProfitMicro / 1_000_000, "STX");
 
-for entry in dash.positions:
-    print(entry.market.question, entry.position.total_wagered_micro)
+for (const entry of dash.positions) {
+  console.log(entry.market.question, entry.position.totalWageredMicro);
+}
 ```
 
-#### `get_position(address: str, market_id: int) → Position`
+#### `getPosition(address: string, marketId: number) → Promise<Position>`
 
-```python
-pos = client.users.get_position("SP1ABC...", 1)
-print(pos.yes_amount_micro, pos.no_amount_micro)
-print(pos.claimed)
+```ts
+const pos = await client.users.getPosition("SP1ABC...", 1);
+console.log(pos.yesAmountMicro, pos.noAmountMicro, pos.claimed);
 ```
 
-#### `get_markets(address: str) → list[int]`
+#### `getMarkets(address: string) → Promise<number[]>`
 
-Returns the list of `contractMarketId` values the user has participated in.
-
-```python
-market_ids = client.users.get_markets("SP1ABC...")
-```
+Returns the list of `contractMarketId` values the user has bet on.
 
 ---
 
 ### `client.platform`
 
-#### `get_config() → PlatformConfig`
+#### `getConfig() → Promise<PlatformConfig>`
 
-```python
-cfg = client.platform.get_config()
-print(cfg.network)             # "mainnet" | "testnet"
-print(cfg.contract_address)
-print(cfg.platform_fee_micro)  # e.g. 10000 (0.01 STX)
+```ts
+const cfg = await client.platform.getConfig();
+console.log(cfg.network);           // "mainnet" | "testnet"
+console.log(cfg.contractAddress);
+console.log(cfg.platformFeeMicro);  // e.g. 10000 (0.01 STX)
 ```
 
-#### `get_stats() → PlatformStats`
+#### `getStats() → Promise<PlatformStats>`
 
-```python
-stats = client.platform.get_stats()
-print(stats.total_markets)
-print(stats.total_volume_micro / 1_000_000, "STX")
-print(stats.active_markets)
+```ts
+const stats = await client.platform.getStats();
+console.log(stats.totalMarkets, stats.activeMarkets);
+console.log(stats.totalVolumeMicro / 1_000_000, "STX");
 ```
 
-#### `get_leaderboard(limit: int = 50) → list[LeaderboardEntry]`
+#### `getLeaderboard(limit?: number) → Promise<LeaderboardEntry[]>`
 
-```python
-leaders = client.platform.get_leaderboard(limit=10)
-for entry in leaders:
-    print(f"#{entry.rank}  {entry.address}  {entry.total_profit:.2f} STX  win rate {entry.win_rate:.1f}%")
+```ts
+const leaders = await client.platform.getLeaderboard(10);
+for (const entry of leaders) {
+  console.log(`#${entry.rank}  ${entry.address}  ${entry.totalProfit} STX  ${entry.winRate}% win rate`);
+}
 ```
 
 ---
 
-## Data Models
+## Data Types
 
-All models are **Pydantic v2** classes. They accept camelCase keys from the
-API wire format and expose snake_case attributes.
+All amounts in `*Micro` fields are in **microstacks**. Divide by `1_000_000` to convert to STX.
 
-| Model | Key fields |
+| Type | Key fields |
 |---|---|
-| `Market` | `id`, `market_ref`, `question`, `status`, `yes_pool_micro`, `no_pool_micro`, `winning_outcome` |
+| `Market` | `id`, `marketRef`, `question`, `status`, `yesPoolMicro`, `noPoolMicro`, `totalPoolMicro`, `winningOutcome` |
 | `Odds` | `yes`, `no` |
-| `Quotes` | `slippage_preview` |
-| `Position` | `yes_amount_micro`, `no_amount_micro`, `total_wagered_micro`, `claimed` |
-| `Bet` | `id`, `outcome`, `amount_micro`, `status`, `tx_id` |
-| `BetIntentResponse` | `bet_id`, `contract_call` |
+| `Quotes` | `slippagePreview` |
+| `Position` | `yesAmountMicro`, `noAmountMicro`, `totalWageredMicro`, `claimed` |
+| `BetIntentResponse` | `betId`, `contractCall` |
 | `BetConfirmResponse` | `success`, `position` |
-| `ClaimConfirmResponse` | `success`, `amount_micro` |
-| `UserSummary` | `total_bets`, `win_count`, `loss_count`, `total_profit_micro` |
+| `ClaimConfirmResponse` | `success`, `amountMicro` |
+| `UserSummary` | `totalBets`, `winCount`, `lossCount`, `totalProfitMicro` |
 | `UserDashboard` | `summary`, `positions` |
-| `PlatformConfig` | `network`, `contract_address`, `platform_fee_micro` |
-| `PlatformStats` | `total_markets`, `total_volume_micro`, `active_markets` |
-| `LeaderboardEntry` | `rank`, `address`, `total_profit`, `win_rate`, `total_bets` |
-
-> **Amounts** — all `*_micro` fields are in **microstacks**.
-> Divide by `1_000_000` to convert to STX.
-
----
-
-## Debugging
-
-Enable HTTP-level logging:
-
-```python
-import logging
-logging.basicConfig(level=logging.DEBUG)
-logging.getLogger("predictstack").setLevel(logging.DEBUG)
-
-client = PredictStackClient(debug=True)
-```
-
----
-
-## Running Tests
-
-```bash
-pip install -e ".[dev]"
-pytest tests/ -v
-```
+| `PlatformConfig` | `network`, `contractAddress`, `platformFeeMicro` |
+| `PlatformStats` | `totalMarkets`, `totalVolumeMicro`, `activeMarkets` |
+| `LeaderboardEntry` | `rank`, `address`, `totalProfit`, `winRate`, `totalBets` |
 
 ---
 
