@@ -1,4 +1,4 @@
-# predictstack-sdk
+# predictstackjssdk
 
 Official JavaScript/TypeScript SDK for the [PredictStack](https://predictstack.onrender.com) prediction market platform.
 
