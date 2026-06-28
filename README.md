@@ -13,7 +13,7 @@ Official JavaScript/TypeScript SDK for the [PredictStack](https://predictstack.o
 ## Installation
 
 ```bash
-npm install predictstack-sdk
+npm install predictstackjssdk
 ```
 
 ---
